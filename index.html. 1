@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAVA AI</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#131a26; --border:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --ok:#10b981; --warn:#f59e0b; --err:#ef4444; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding:12px; }
+    .top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 14px; margin-bottom:12px; }
+    .badge { padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(16,185,129,.15); color:var(--ok); }
+    .warn { background:rgba(245,158,11,.15); color:var(--warn); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; }
+    canvas { width:100%; height:260px; display:block; background:#090d14; border-radius:10px; border:1px solid var(--border); }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+    button, select, input { background:#0f1520; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; }
+    button.ok { background:#059669; border:0; font-weight:700; cursor:pointer; }
+    .list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+    .item { background:#0f1520; border:1px solid var(--border); border-radius:8px; padding:8px; font-size:12px; }
+    #err { display:none; background:rgba(239,68,68,.16); border:1px solid var(--err); color:#fecaca; padding:10px; border-radius:10px; margin-bottom:12px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div id="err"></div>
+  <div class="top">
+    <div><strong>MAVA AI</strong> <span id="origin-badge" class="badge warn">SIMULADO</span></div>
+    <div>EC: <strong id="clock">--:--:--</strong> <button id="btn-pause" type="button">Pausar</button></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <select id="platform"><option>Exnova</option><option>IQ Option</option></select>
+      <select id="mode"><option>Binarias</option><option>Blitz</option><option>Digital</option></select>
+      <select id="origin"><option value="SIMULADO">SIMULADO</option><option value="HISTÓRICO">HISTÓRICO</option><option value="DATO REAL">DATO REAL</option></select>
+      <button class="ok" id="btn-analyze" type="button">Analizar</button>
+    </div>
+    <div class="row"><canvas id="chart" width="800" height="260"></canvas></div>
+    <p id="analysis" style="margin:10px 0 0; font-size:13px;">Iniciando...</p>
+  </div>
+  <div class="card">
+    <strong>Cerebro Permanente (append-only)</strong>
+    <div class="row">
+      <input id="note" placeholder="Agregar nota sin borrar anteriores..." style="flex:1; min-width:180px;" />
+      <button class="ok" id="btn-save" type="button">Guardar</button>
+    </div>
+    <div id="brain" class="list"></div>
+  </div>
+  <script>
+    (() => {
+      const errBox = document.getElementById("err");
+      window.addEventListener("error", e => { errBox.style.display="block"; errBox.textContent="Error: "+(e.message||"fallo"); });
+      const KEY = "MAVA_GH_BRAIN_V1";
+      let running = true, candles = [];
+      let brain = JSON.parse(localStorage.getItem(KEY) || "[]");
+      const seed = () => {
+        let p = 1.085; candles = [];
+        for (let i=0;i<35;i++){ const o=p, c=+(o+(Math.random()-.49)*.002).toFixed(5); candles.push({o,c,h:Math.max(o,c)+.0008,l:Math.min(o,c)-.0008}); p=c; }
+      };
+      const draw = () => {
+        const cv = document.getElementById("chart"), ctx = cv.getContext("2d");
+        ctx.clearRect(0,0,cv.width,cv.height);
+        const min = Math.min(...candles.map(x=>x.l)), max = Math.max(...candles.map(x=>x.h)), span = Math.max(.0001,max-min);
+        const step = (cv.width-24)/candles.length;
+        candles.forEach((x,i)=>{
+          const cx = 12+i*step+step*.5, up = x.c>=x.o, col = up?"#10b981":"#ef4444";
+          const y = v => 12+(1-(v-min)/span)*(cv.height-24);
+          ctx.strokeStyle=col; ctx.beginPath(); ctx.moveTo(cx,y(x.h)); ctx.lineTo(cx,y(x.l)); ctx.stroke();
+          ctx.fillStyle=col; ctx.fillRect(cx-step*.3, Math.min(y(x.o),y(x.c)), step*.6, Math.max(2,Math.abs(y(x.c)-y(x.o))));
+        });
+      };
+      const analyze = () => {
+        const origin = document.getElementById("origin").value;
+        const b = document.getElementById("origin-badge");
+        b.textContent = origin; b.className = "badge" + (origin==="SIMULADO"?" warn":"");
+        if (origin === "DATO REAL") { document.getElementById("analysis").textContent = "Sin API configurada: no se inventan precios."; return; }
+        const last = candles[candles.length-1], first = candles[0];
+        const trend = last.c > first.o ? "Alcista" : last.c < first.o ? "Bajista" : "Lateral";
+        document.getElementById("analysis").textContent = `[${origin}] ${document.getElementById("platform").value} / ${document.getElementById("mode").value} — Tendencia ${trend}. Lectura educativa.`;
+      };
+      const renderBrain = () => {
+        document.getElementById("brain").innerHTML = brain.slice().reverse().map(x=>`<div class="item">${x.text}</div>`).join("");
+      };
+      document.getElementById("btn-analyze").onclick = analyze;
+      document.getElementById("btn-pause").onclick = e => { running=!running; e.target.textContent=running?"Pausar":"Reanudar"; };
+      document.getElementById("btn-save").onclick = () => {
+        const inp = document.getElementById("note"); if (!inp.value.trim()) return;
+        brain.push({ text: inp.value.trim(), ts: Date.now() });
+        localStorage.setItem(KEY, JSON.stringify(brain)); inp.value=""; renderBrain();
+      };
+      const tickClock = () => {
+        document.getElementById("clock").textContent = new Intl.DateTimeFormat("es-EC",{timeZone:"America/Guayaquil",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
+      };
+      seed(); draw(); analyze(); renderBrain(); tickClock();
+      setInterval(tickClock, 1000);
+      setInterval(() => {
+        if (!running || document.getElementById("origin").value==="DATO REAL") return;
+        const last = candles[candles.length-1], o = last.c, c = +(o+(Math.random()-.495)*.0015).toFixed(5);
+        candles.push({o,c,h:Math.max(o,c)+.0007,l:Math.min(o,c)-.0007}); candles.shift(); draw();
+      }, 2000);
+    })();
+  </script>
+</body>
+</html>
