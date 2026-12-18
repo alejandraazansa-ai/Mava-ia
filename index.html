@@ -5,20 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MAVA AI</title>
   <style>
-    :root { --bg:#0b0f17; --card:#131a26; --border:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --ok:#10b981; --warn:#f59e0b; --err:#ef4444; }
+    :root { --bg:#0b0f17; --card:#131a26; --border:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --ok:#10b981; --warn:#f59e0b; --err:#ef4444; --info:#38bdf8; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding:12px; }
-    .top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 14px; margin-bottom:12px; }
+    .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 14px; margin-bottom:12px; }
     .badge { padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(16,185,129,.15); color:var(--ok); }
     .warn { background:rgba(245,158,11,.15); color:var(--warn); }
+    .info { background:rgba(56,189,248,.15); color:var(--info); }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; }
-    canvas { width:100%; height:260px; display:block; background:#090d14; border-radius:10px; border:1px solid var(--border); }
+    h3 { margin:0 0 8px; font-size:14px; }
+    canvas { width:100%; height:240px; display:block; background:#090d14; border-radius:10px; border:1px solid var(--border); }
     .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
-    button, select, input, label.btn { background:#0f1520; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; cursor:pointer; }
+    button, select, input, textarea, label.btn { background:#0f1520; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; cursor:pointer; }
+    input, textarea { cursor:text; width:100%; }
     button.ok { background:#059669; border:0; font-weight:700; }
+    button.err { background:#b91c1c; border:0; font-weight:700; }
     .list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
     .item { background:#0f1520; border:1px solid var(--border); border-radius:8px; padding:8px; font-size:12px; line-height:1.45; }
+    .muted { color:var(--muted); font-size:12px; }
+    .cam-wrap { position:relative; width:100%; margin-top:8px; display:none; border-radius:10px; overflow:hidden; border:1px solid var(--border); background:#000; }
+    .cam-wrap video { width:100%; display:block; max-height:320px; object-fit:contain; }
+    .grid-ov { position:absolute; inset:0; pointer-events:none; background-image:linear-gradient(to right, rgba(255,255,255,.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.18) 1px, transparent 1px); background-size:33.33% 33.33%; }
     #err { display:none; background:rgba(239,68,68,.16); border:1px solid var(--err); color:#fecaca; padding:10px; border-radius:10px; margin-bottom:12px; font-size:12px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    @media(max-width:520px){ .grid2 { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
@@ -27,14 +37,42 @@
     <div><strong>MAVA AI</strong> <span id="origin-badge" class="badge warn">SIMULADO</span></div>
     <div>EC: <strong id="clock">--:--:--</strong> <button id="btn-pause" type="button">Pausar</button></div>
   </div>
+
+  <!-- 1. Selector de mercado, temporalidad y gráfico -->
   <div class="card">
-    <div class="row">
+    <h3>1. Mercado, Temporalidad y Gráfico (MAVA Candles / Timeframes)</h3>
+    <div class="grid2">
+      <select id="category">
+        <option value="Forex">Forex / OTC</option>
+        <option value="Cripto">Criptomonedas</option>
+        <option value="Índices">Índices</option>
+        <option value="Materias primas">Materias primas</option>
+        <option value="Acciones">Acciones</option>
+      </select>
+      <select id="asset"></select>
+      <select id="timeframe">
+        <option value="1m">1 minuto (1m)</option>
+        <option value="2m">2 minutos (2m)</option>
+        <option value="3m">3 minutos (3m)</option>
+        <option value="5m">5 minutos (5m)</option>
+      </select>
+      <select id="horizon">
+        <option value="1 vela">Horizonte: 1 vela</option>
+        <option value="2-3 velas">Horizonte: 2–3 velas</option>
+        <option value="5 min">Horizonte: 5 min</option>
+      </select>
       <select id="platform"><option>Exnova</option><option>IQ Option</option></select>
       <select id="mode"><option>Binarias</option><option>Blitz</option><option>Digital</option></select>
-      <select id="origin"><option value="SIMULADO">SIMULADO</option><option value="HISTÓRICO">HISTÓRICO</option><option value="DATO REAL">DATO REAL</option></select>
-      <button class="ok" id="btn-analyze" type="button">Analizar</button>
     </div>
-    <div class="row"><canvas id="chart" width="800" height="260"></canvas></div>
+    <div class="row">
+      <select id="origin">
+        <option value="SIMULADO">SIMULADO</option>
+        <option value="HISTÓRICO">HISTÓRICO</option>
+        <option value="DATO REAL">DATO REAL</option>
+      </select>
+      <button class="ok" id="btn-analyze" type="button">Analizar gráfico</button>
+    </div>
+    <div class="row"><canvas id="chart" width="800" height="240"></canvas></div>
     <p id="analysis" style="margin:10px 0 0; font-size:13px;">Iniciando...</p>
     <div class="row" id="stats-bar">
       <span class="badge" id="stat-wins">Aciertos: 0</span>
@@ -44,28 +82,92 @@
       <button id="btn-loss" type="button">+ Fallo</button>
     </div>
   </div>
+
+  <!-- 2. Motor 1: Visión y cámara mejorada -->
   <div class="card">
-    <strong>Visión Independiente (Doble Comprobación)</strong>
+    <h3>2. Motor 1 — MAVA Vision & Cámara Mejorada</h3>
+    <div class="muted" id="cfg-summary">Configuración: EUR/USD · 1m · Horizonte: 1 vela</div>
     <div class="row">
-      <label class="btn">📷 Tomar foto <input id="cam-input" type="file" accept="image/*" capture="environment" style="display:none;" /></label>
+      <button class="ok" id="btn-cam-open" type="button">📷 Abrir cámara (cuadrícula)</button>
       <label class="btn">🖼️ Subir captura <input id="img-input" type="file" accept="image/*" style="display:none;" /></label>
-      <button class="ok" id="btn-vision" type="button">Analizar imagen</button>
+      <button id="btn-cam-close" type="button" style="display:none;">Cerrar cámara</button>
     </div>
-    <canvas id="vision-cv" width="600" height="220" style="display:none; width:100%; height:220px; margin-top:8px;"></canvas>
+    <div class="cam-wrap" id="cam-wrap">
+      <video id="cam-video" playsinline autoplay></video>
+      <div class="grid-ov"></div>
+    </div>
+    <div class="row" id="cam-controls" style="display:none;">
+      <label class="muted">Zoom: <input id="cam-zoom" type="range" min="1" max="3" step="0.1" value="1" style="width:120px;" /></label>
+      <button class="ok" id="btn-capture" type="button">Capturar foto</button>
+    </div>
+    <canvas id="vision-cv" width="600" height="240" style="display:none; width:100%; height:240px; margin-top:8px;"></canvas>
+    <div class="row" id="vision-actions" style="display:none;">
+      <button class="ok" id="btn-vision" type="button">Ejecutar Motor 1 + Motor 2</button>
+      <button id="btn-retake" type="button">Repetir captura</button>
+    </div>
     <div id="vision-out" class="item" style="margin-top:8px; display:none;"></div>
   </div>
+
+  <!-- 3. Memoria de Aprendizaje (MAVA Knowledge) -->
   <div class="card">
-    <strong>Cerebro Permanente (append-only)</strong>
+    <h3>3. Memoria de Aprendizaje (MAVA Knowledge — append-only)</h3>
+    <div class="grid2">
+      <input id="p-name" placeholder="Nombre del patrón (ej. Martillo)" />
+      <input id="p-ctx" placeholder="Contexto donde aparece" />
+      <input id="p-char" placeholder="Características (cuerpo, mechas)" />
+      <input id="p-lim" placeholder="Limitaciones de reconocimiento" />
+      <input id="p-ok" placeholder="Ejemplos donde funcionó" />
+      <input id="p-fail" placeholder="Ejemplos donde falló" />
+    </div>
+    <div class="row">
+      <label class="btn">Imagen de referencia <input id="p-img" type="file" accept="image/*" style="display:none;" /></label>
+      <button class="ok" id="btn-add-pattern" type="button">Guardar patrón en biblioteca</button>
+    </div>
+    <div id="knowledge-list" class="list"></div>
+  </div>
+
+  <!-- 4. Validación de resultados (MAVA Validation) -->
+  <div class="card">
+    <h3>4. MAVA Validation — Historial de lecturas</h3>
+    <div id="validation-list" class="list"><div class="muted">Sin lecturas validadas aún.</div></div>
+  </div>
+
+  <!-- 5. Cerebro Permanente del proyecto -->
+  <div class="card">
+    <h3>5. Cerebro Permanente (notas del proyecto, append-only)</h3>
     <div class="row">
       <input id="note" placeholder="Agregar nota sin borrar anteriores..." style="flex:1; min-width:180px;" />
       <button class="ok" id="btn-save" type="button">Guardar</button>
     </div>
     <div id="brain" class="list"></div>
   </div>
+
   <script>
     (() => {
       const errBox = document.getElementById("err");
       window.addEventListener("error", e => { errBox.style.display="block"; errBox.textContent="Error: "+(e.message||"fallo"); });
+
+      // --- Catálogo de mercados ---
+      const MARKETS = {
+        "Forex": ["EUR/USD","EUR/USD OTC","GBP/USD","USD/JPY","AUD/USD","USD/CAD","EUR/GBP","EUR/JPY"],
+        "Cripto": ["BTC/USD","ETH/USD","SOL/USD","XRP/USD","BNB/USD","ADA/USD","DOGE/USD","AVAX/USD","DOT/USD","LINK/USD","LTC/USD","BCH/USD","TRX/USD","XLM/USD","SHIB/USD","TON/USD"],
+        "Índices": ["NASDAQ 100","S&P 500","Dow Jones","DAX 40","FTSE 100","CAC 40","Nikkei 225","Euro Stoxx 50","Hang Seng","Russell 2000"],
+        "Materias primas": ["Oro","Plata","Platino","Paladio","Petróleo WTI","Petróleo Brent","Gas natural","Cobre","Café","Cacao","Azúcar","Trigo"],
+        "Acciones": ["Apple","Microsoft","NVIDIA","Amazon","Alphabet","Meta","Tesla","AMD","Intel","Netflix","Coca-Cola","McDonald's","Walmart","Disney"]
+      };
+      const catSel = document.getElementById("category"), assetSel = document.getElementById("asset");
+      const tfSel = document.getElementById("timeframe"), hzSel = document.getElementById("horizon");
+      const updateSummary = () => {
+        document.getElementById("cfg-summary").textContent = `Configuración: ${assetSel.value} · ${tfSel.value} · ${hzSel.value}`;
+      };
+      const fillAssets = () => {
+        assetSel.innerHTML = MARKETS[catSel.value].map(a => `<option>${a}</option>`).join("");
+        updateSummary();
+      };
+      catSel.onchange = fillAssets; assetSel.onchange = updateSummary; tfSel.onchange = updateSummary; hzSel.onchange = updateSummary;
+      fillAssets();
+
+      // --- Gráfico y reloj EC ---
       const KEY = "MAVA_GH_BRAIN_V1";
       let running = true, candles = [];
       let brain = JSON.parse(localStorage.getItem(KEY) || "[]");
@@ -91,24 +193,16 @@
         b.textContent = origin; b.className = "badge" + (origin==="SIMULADO"?" warn":"");
         if (origin === "DATO REAL") { document.getElementById("analysis").textContent = "Sin API configurada: no se inventan precios."; return; }
         const last = candles[candles.length-1], first = candles[0];
-        const trend = last.c > first.o ? "Alcista" : last.c < first.o ? "Bajista" : "Lateral";
-        document.getElementById("analysis").textContent = `[${origin}] ${document.getElementById("platform").value} / ${document.getElementById("mode").value} — Tendencia ${trend}. Lectura educativa.`;
-      };
-      const renderBrain = () => {
-        document.getElementById("brain").innerHTML = brain.slice().reverse().map(x=>`<div class="item">${x.text}</div>`).join("");
+        const trend = last.c > first.o ? "Escenario alcista" : last.c < first.o ? "Escenario bajista" : "Sin dirección clara";
+        document.getElementById("analysis").textContent = `[${origin}] ${assetSel.value} · ${tfSel.value} (${document.getElementById("platform").value} / ${document.getElementById("mode").value}) — ${trend}. Lectura educativa, no es orden de entrada.`;
       };
       document.getElementById("btn-analyze").onclick = analyze;
       document.getElementById("origin").onchange = analyze;
       document.getElementById("btn-pause").onclick = e => { running=!running; e.target.textContent=running?"Pausar":"Reanudar"; };
-      document.getElementById("btn-save").onclick = () => {
-        const inp = document.getElementById("note"); if (!inp.value.trim()) return;
-        brain.push({ text: inp.value.trim(), ts: Date.now() });
-        localStorage.setItem(KEY, JSON.stringify(brain)); inp.value=""; renderBrain();
-      };
       const tickClock = () => {
         document.getElementById("clock").textContent = new Intl.DateTimeFormat("es-EC",{timeZone:"America/Guayaquil",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
       };
-      seed(); draw(); analyze(); renderBrain(); tickClock();
+      seed(); draw(); analyze(); tickClock();
       setInterval(tickClock, 1000);
       setInterval(() => {
         if (!running || document.getElementById("origin").value==="DATO REAL") return;
@@ -116,62 +210,24 @@
         candles.push({o,c,h:Math.max(o,c)+.0007,l:Math.min(o,c)-.0007}); candles.shift(); draw();
       }, 2000);
 
+      // --- Cerebro Permanente ---
+      const renderBrain = () => { document.getElementById("brain").innerHTML = brain.slice().reverse().map(x=>`<div class="item">${x.text}</div>`).join(""); };
+      document.getElementById("btn-save").onclick = () => {
+        const inp = document.getElementById("note"); if (!inp.value.trim()) return;
+        brain.push({ text: inp.value.trim(), ts: Date.now() });
+        localStorage.setItem(KEY, JSON.stringify(brain)); inp.value=""; renderBrain();
+      };
+      renderBrain();
+
+      // --- Contador persistente ---
       const STATS_KEY = "MAVA_GH_STATS_V1";
       let stats = JSON.parse(localStorage.getItem(STATS_KEY) || '{"w":0,"l":0}');
       const renderStats = () => {
-        const total = stats.w + stats.l;
-        const rate = total ? Math.round((stats.w / total) * 100) : 0;
+        const total = stats.w + stats.l, rate = total ? Math.round((stats.w/total)*100) : 0;
         document.getElementById("stat-wins").textContent = `Aciertos: ${stats.w}`;
         document.getElementById("stat-losses").textContent = `Fallos: ${stats.l}`;
         document.getElementById("stat-rate").textContent = `Efectividad: ${rate}%`;
       };
-      const bumpStat = (f) => { stats[f] += 1; localStorage.setItem(STATS_KEY, JSON.stringify(stats)); renderStats(); };
+      const bumpStat = f => { stats[f]+=1; localStorage.setItem(STATS_KEY, JSON.stringify(stats)); renderStats(); };
       document.getElementById("btn-win").onclick = () => bumpStat("w");
-      document.getElementById("btn-loss").onclick = () => bumpStat("l");
-      renderStats();
-
-      let loadedImg = null;
-      const vCv = document.getElementById("vision-cv"), vOut = document.getElementById("vision-out");
-      const handleImg = (e) => {
-        const file = e.target.files[0]; if (!file) return;
-        const reader = new FileReader();
-        reader.onload = ev => {
-          const img = new Image();
-          img.onload = () => {
-            loadedImg = img; vCv.style.display = "block";
-            const ctx = vCv.getContext("2d"); ctx.clearRect(0,0,vCv.width,vCv.height);
-            const scale = Math.min(vCv.width/img.width, vCv.height/img.height);
-            const w = img.width*scale, h = img.height*scale;
-            ctx.drawImage(img, (vCv.width-w)/2, (vCv.height-h)/2, w, h);
-            vOut.style.display = "block";
-            vOut.textContent = `Imagen cargada (${img.width}x${img.height}px). Pulsa "Analizar imagen".`;
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      };
-      document.getElementById("cam-input").onchange = handleImg;
-      document.getElementById("img-input").onchange = handleImg;
-      document.getElementById("btn-vision").onclick = () => {
-        vOut.style.display = "block";
-        if (!loadedImg) { vOut.textContent = "Primero toma una foto o sube una captura."; return; }
-        const ctx = vCv.getContext("2d");
-        const data = ctx.getImageData(Math.floor(vCv.width*0.55), 0, Math.floor(vCv.width*0.45), vCv.height).data;
-        let green = 0, red = 0;
-        for (let i=0;i<data.length;i+=4){ const r=data[i],g=data[i+1],b=data[i+2]; if(g>r+25&&g>b+20) green++; else if(r>g+25&&r>b+20) red++; }
-        const total = green + red;
-        let estado = "Indefinido", motivo = "Sin predominio claro en el borde derecho.";
-        if (loadedImg.width < 300 || loadedImg.height < 180 || total < 40) {
-          estado = "Indefinido"; motivo = "Imagen poco clara o pocas velas visibles; pide otra captura.";
-        } else {
-          const rG = green/total, rR = red/total;
-          if (Math.abs(rG-rR) < 0.14 && total > 500) { estado = "Volátil"; motivo = "Alternancia fuerte entre velas verdes y rojas."; }
-          else if (rG > rR + 0.15) { estado = "Alcista"; motivo = "Predominio visual de velas verdes."; }
-          else if (rR > rG + 0.15) { estado = "Bajista"; motivo = "Predominio visual de velas rojas."; }
-        }
-        vOut.innerHTML = `<strong>Resultado: ${estado}</strong><br>• Zona derecha: ${green} px verdes / ${red} px rojos.<br>• ${motivo}<br>• Limitación: sin precios exactos ni temporalidad desde captura.`;
-      };
-    })();
-  </script>
-</body>
-</html>
+      document.
