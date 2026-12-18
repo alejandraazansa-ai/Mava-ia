@@ -14,10 +14,10 @@
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; }
     canvas { width:100%; height:260px; display:block; background:#090d14; border-radius:10px; border:1px solid var(--border); }
     .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
-    button, select, input { background:#0f1520; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; }
-    button.ok { background:#059669; border:0; font-weight:700; cursor:pointer; }
+    button, select, input, label.btn { background:#0f1520; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; cursor:pointer; }
+    button.ok { background:#059669; border:0; font-weight:700; }
     .list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
-    .item { background:#0f1520; border:1px solid var(--border); border-radius:8px; padding:8px; font-size:12px; }
+    .item { background:#0f1520; border:1px solid var(--border); border-radius:8px; padding:8px; font-size:12px; line-height:1.45; }
     #err { display:none; background:rgba(239,68,68,.16); border:1px solid var(--err); color:#fecaca; padding:10px; border-radius:10px; margin-bottom:12px; font-size:12px; }
   </style>
 </head>
@@ -36,6 +36,23 @@
     </div>
     <div class="row"><canvas id="chart" width="800" height="260"></canvas></div>
     <p id="analysis" style="margin:10px 0 0; font-size:13px;">Iniciando...</p>
+    <div class="row" id="stats-bar">
+      <span class="badge" id="stat-wins">Aciertos: 0</span>
+      <span class="badge warn" id="stat-losses">Fallos: 0</span>
+      <span class="badge" id="stat-rate">Efectividad: 0%</span>
+      <button class="ok" id="btn-win" type="button">+ Acierto</button>
+      <button id="btn-loss" type="button">+ Fallo</button>
+    </div>
+  </div>
+  <div class="card">
+    <strong>Visión Independiente (Doble Comprobación)</strong>
+    <div class="row">
+      <label class="btn">📷 Tomar foto <input id="cam-input" type="file" accept="image/*" capture="environment" style="display:none;" /></label>
+      <label class="btn">🖼️ Subir captura <input id="img-input" type="file" accept="image/*" style="display:none;" /></label>
+      <button class="ok" id="btn-vision" type="button">Analizar imagen</button>
+    </div>
+    <canvas id="vision-cv" width="600" height="220" style="display:none; width:100%; height:220px; margin-top:8px;"></canvas>
+    <div id="vision-out" class="item" style="margin-top:8px; display:none;"></div>
   </div>
   <div class="card">
     <strong>Cerebro Permanente (append-only)</strong>
@@ -81,6 +98,7 @@
         document.getElementById("brain").innerHTML = brain.slice().reverse().map(x=>`<div class="item">${x.text}</div>`).join("");
       };
       document.getElementById("btn-analyze").onclick = analyze;
+      document.getElementById("origin").onchange = analyze;
       document.getElementById("btn-pause").onclick = e => { running=!running; e.target.textContent=running?"Pausar":"Reanudar"; };
       document.getElementById("btn-save").onclick = () => {
         const inp = document.getElementById("note"); if (!inp.value.trim()) return;
@@ -97,6 +115,62 @@
         const last = candles[candles.length-1], o = last.c, c = +(o+(Math.random()-.495)*.0015).toFixed(5);
         candles.push({o,c,h:Math.max(o,c)+.0007,l:Math.min(o,c)-.0007}); candles.shift(); draw();
       }, 2000);
+
+      const STATS_KEY = "MAVA_GH_STATS_V1";
+      let stats = JSON.parse(localStorage.getItem(STATS_KEY) || '{"w":0,"l":0}');
+      const renderStats = () => {
+        const total = stats.w + stats.l;
+        const rate = total ? Math.round((stats.w / total) * 100) : 0;
+        document.getElementById("stat-wins").textContent = `Aciertos: ${stats.w}`;
+        document.getElementById("stat-losses").textContent = `Fallos: ${stats.l}`;
+        document.getElementById("stat-rate").textContent = `Efectividad: ${rate}%`;
+      };
+      const bumpStat = (f) => { stats[f] += 1; localStorage.setItem(STATS_KEY, JSON.stringify(stats)); renderStats(); };
+      document.getElementById("btn-win").onclick = () => bumpStat("w");
+      document.getElementById("btn-loss").onclick = () => bumpStat("l");
+      renderStats();
+
+      let loadedImg = null;
+      const vCv = document.getElementById("vision-cv"), vOut = document.getElementById("vision-out");
+      const handleImg = (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            loadedImg = img; vCv.style.display = "block";
+            const ctx = vCv.getContext("2d"); ctx.clearRect(0,0,vCv.width,vCv.height);
+            const scale = Math.min(vCv.width/img.width, vCv.height/img.height);
+            const w = img.width*scale, h = img.height*scale;
+            ctx.drawImage(img, (vCv.width-w)/2, (vCv.height-h)/2, w, h);
+            vOut.style.display = "block";
+            vOut.textContent = `Imagen cargada (${img.width}x${img.height}px). Pulsa "Analizar imagen".`;
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+      document.getElementById("cam-input").onchange = handleImg;
+      document.getElementById("img-input").onchange = handleImg;
+      document.getElementById("btn-vision").onclick = () => {
+        vOut.style.display = "block";
+        if (!loadedImg) { vOut.textContent = "Primero toma una foto o sube una captura."; return; }
+        const ctx = vCv.getContext("2d");
+        const data = ctx.getImageData(Math.floor(vCv.width*0.55), 0, Math.floor(vCv.width*0.45), vCv.height).data;
+        let green = 0, red = 0;
+        for (let i=0;i<data.length;i+=4){ const r=data[i],g=data[i+1],b=data[i+2]; if(g>r+25&&g>b+20) green++; else if(r>g+25&&r>b+20) red++; }
+        const total = green + red;
+        let estado = "Indefinido", motivo = "Sin predominio claro en el borde derecho.";
+        if (loadedImg.width < 300 || loadedImg.height < 180 || total < 40) {
+          estado = "Indefinido"; motivo = "Imagen poco clara o pocas velas visibles; pide otra captura.";
+        } else {
+          const rG = green/total, rR = red/total;
+          if (Math.abs(rG-rR) < 0.14 && total > 500) { estado = "Volátil"; motivo = "Alternancia fuerte entre velas verdes y rojas."; }
+          else if (rG > rR + 0.15) { estado = "Alcista"; motivo = "Predominio visual de velas verdes."; }
+          else if (rR > rG + 0.15) { estado = "Bajista"; motivo = "Predominio visual de velas rojas."; }
+        }
+        vOut.innerHTML = `<strong>Resultado: ${estado}</strong><br>• Zona derecha: ${green} px verdes / ${red} px rojos.<br>• ${motivo}<br>• Limitación: sin precios exactos ni temporalidad desde captura.`;
+      };
     })();
   </script>
 </body>
