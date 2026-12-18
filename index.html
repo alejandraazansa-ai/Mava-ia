@@ -11,7 +11,6 @@
     .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 14px; margin-bottom:12px; }
     .badge { padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(16,185,129,.15); color:var(--ok); }
     .warn { background:rgba(245,158,11,.15); color:var(--warn); }
-    .info { background:rgba(56,189,248,.15); color:var(--info); }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:12px; }
     h3 { margin:0 0 8px; font-size:14px; }
     canvas { width:100%; height:240px; display:block; background:#090d14; border-radius:10px; border:1px solid var(--border); }
@@ -38,7 +37,6 @@
     <div>EC: <strong id="clock">--:--:--</strong> <button id="btn-pause" type="button">Pausar</button></div>
   </div>
 
-  <!-- 1. Selector de mercado, temporalidad y gráfico -->
   <div class="card">
     <h3>1. Mercado, Temporalidad y Gráfico (MAVA Candles / Timeframes)</h3>
     <div class="grid2">
@@ -58,7 +56,7 @@
       </select>
       <select id="horizon">
         <option value="1 vela">Horizonte: 1 vela</option>
-        <option value="2-3 velas">Horizonte: 2–3 velas</option>
+        <option value="2-3 velas">Horizonte: 2-3 velas</option>
         <option value="5 min">Horizonte: 5 min</option>
       </select>
       <select id="platform"><option>Exnova</option><option>IQ Option</option></select>
@@ -83,13 +81,12 @@
     </div>
   </div>
 
-  <!-- 2. Motor 1: Visión y cámara mejorada -->
   <div class="card">
-    <h3>2. Motor 1 — MAVA Vision & Cámara Mejorada</h3>
+    <h3>2. Motor 1 - MAVA Vision & Cámara Mejorada</h3>
     <div class="muted" id="cfg-summary">Configuración: EUR/USD · 1m · Horizonte: 1 vela</div>
     <div class="row">
-      <button class="ok" id="btn-cam-open" type="button">📷 Abrir cámara (cuadrícula)</button>
-      <label class="btn">🖼️ Subir captura <input id="img-input" type="file" accept="image/*" style="display:none;" /></label>
+      <button class="ok" id="btn-cam-open" type="button">Abrir cámara (cuadrícula)</button>
+      <label class="btn">Subir captura <input id="img-input" type="file" accept="image/*" style="display:none;" /></label>
       <button id="btn-cam-close" type="button" style="display:none;">Cerrar cámara</button>
     </div>
     <div class="cam-wrap" id="cam-wrap">
@@ -108,9 +105,8 @@
     <div id="vision-out" class="item" style="margin-top:8px; display:none;"></div>
   </div>
 
-  <!-- 3. Memoria de Aprendizaje (MAVA Knowledge) -->
   <div class="card">
-    <h3>3. Memoria de Aprendizaje (MAVA Knowledge — append-only)</h3>
+    <h3>3. Memoria de Aprendizaje (MAVA Knowledge - append-only)</h3>
     <div class="grid2">
       <input id="p-name" placeholder="Nombre del patrón (ej. Martillo)" />
       <input id="p-ctx" placeholder="Contexto donde aparece" />
@@ -126,13 +122,11 @@
     <div id="knowledge-list" class="list"></div>
   </div>
 
-  <!-- 4. Validación de resultados (MAVA Validation) -->
   <div class="card">
-    <h3>4. MAVA Validation — Historial de lecturas</h3>
+    <h3>4. MAVA Validation - Historial de lecturas</h3>
     <div id="validation-list" class="list"><div class="muted">Sin lecturas validadas aún.</div></div>
   </div>
 
-  <!-- 5. Cerebro Permanente del proyecto -->
   <div class="card">
     <h3>5. Cerebro Permanente (notas del proyecto, append-only)</h3>
     <div class="row">
@@ -143,11 +137,30 @@
   </div>
 
   <script>
-    (() => {
-      const errBox = document.getElementById("err");
-      window.addEventListener("error", e => { errBox.style.display="block"; errBox.textContent="Error: "+(e.message||"fallo"); });
+    const errBox = document.getElementById("err");
+    const showErr = (msg) => { errBox.style.display = "block"; errBox.textContent = "Error: " + msg; };
+    window.addEventListener("error", e => showErr((e.message || "fallo") + " (línea " + (e.lineno || "?") + ")"));
 
-      // --- Catálogo de mercados ---
+    const safeLoad = (key, fallback) => {
+      try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
+    };
+    const safeSave = (key, val) => {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { showErr("No se pudo guardar en memoria local: " + e.message); }
+    };
+
+    const tickClock = () => {
+      try {
+        document.getElementById("clock").textContent = new Intl.DateTimeFormat("es-EC", {
+          timeZone: "America/Guayaquil", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+        }).format(new Date());
+      } catch {
+        document.getElementById("clock").textContent = new Date().toTimeString().slice(0, 8);
+      }
+    };
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    try {
       const MARKETS = {
         "Forex": ["EUR/USD","EUR/USD OTC","GBP/USD","USD/JPY","AUD/USD","USD/CAD","EUR/GBP","EUR/JPY"],
         "Cripto": ["BTC/USD","ETH/USD","SOL/USD","XRP/USD","BNB/USD","ADA/USD","DOGE/USD","AVAX/USD","DOT/USD","LINK/USD","LTC/USD","BCH/USD","TRX/USD","XLM/USD","SHIB/USD","TON/USD"],
@@ -161,73 +174,165 @@
         document.getElementById("cfg-summary").textContent = `Configuración: ${assetSel.value} · ${tfSel.value} · ${hzSel.value}`;
       };
       const fillAssets = () => {
-        assetSel.innerHTML = MARKETS[catSel.value].map(a => `<option>${a}</option>`).join("");
+        const list = MARKETS[catSel.value] || MARKETS.Forex;
+        assetSel.innerHTML = list.map(a => `<option>${a}</option>`).join("");
         updateSummary();
       };
       catSel.onchange = fillAssets; assetSel.onchange = updateSummary; tfSel.onchange = updateSummary; hzSel.onchange = updateSummary;
       fillAssets();
 
-      // --- Gráfico y reloj EC ---
       const KEY = "MAVA_GH_BRAIN_V1";
       let running = true, candles = [];
-      let brain = JSON.parse(localStorage.getItem(KEY) || "[]");
+      let brain = safeLoad(KEY, []);
+      if (!Array.isArray(brain)) brain = [];
+
       const seed = () => {
         let p = 1.085; candles = [];
-        for (let i=0;i<35;i++){ const o=p, c=+(o+(Math.random()-.49)*.002).toFixed(5); candles.push({o,c,h:Math.max(o,c)+.0008,l:Math.min(o,c)-.0008}); p=c; }
+        for (let i = 0; i < 35; i++) {
+          const o = p, c = +(o + (Math.random() - 0.49) * 0.002).toFixed(5);
+          candles.push({ o, c, h: Math.max(o, c) + 0.0008, l: Math.min(o, c) - 0.0008 });
+          p = c;
+        }
       };
       const draw = () => {
         const cv = document.getElementById("chart"), ctx = cv.getContext("2d");
-        ctx.clearRect(0,0,cv.width,cv.height);
-        const min = Math.min(...candles.map(x=>x.l)), max = Math.max(...candles.map(x=>x.h)), span = Math.max(.0001,max-min);
-        const step = (cv.width-24)/candles.length;
-        candles.forEach((x,i)=>{
-          const cx = 12+i*step+step*.5, up = x.c>=x.o, col = up?"#10b981":"#ef4444";
-          const y = v => 12+(1-(v-min)/span)*(cv.height-24);
-          ctx.strokeStyle=col; ctx.beginPath(); ctx.moveTo(cx,y(x.h)); ctx.lineTo(cx,y(x.l)); ctx.stroke();
-          ctx.fillStyle=col; ctx.fillRect(cx-step*.3, Math.min(y(x.o),y(x.c)), step*.6, Math.max(2,Math.abs(y(x.c)-y(x.o))));
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        const min = Math.min(...candles.map(x => x.l)), max = Math.max(...candles.map(x => x.h));
+        const span = Math.max(0.0001, max - min), step = (cv.width - 24) / candles.length;
+        candles.forEach((x, i) => {
+          const cx = 12 + i * step + step * 0.5, up = x.c >= x.o, col = up ? "#10b981" : "#ef4444";
+          const y = v => 12 + (1 - (v - min) / span) * (cv.height - 24);
+          ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(cx, y(x.h)); ctx.lineTo(cx, y(x.l)); ctx.stroke();
+          ctx.fillStyle = col; ctx.fillRect(cx - step * 0.3, Math.min(y(x.o), y(x.c)), step * 0.6, Math.max(2, Math.abs(y(x.c) - y(x.o))));
         });
       };
       const analyze = () => {
         const origin = document.getElementById("origin").value;
         const b = document.getElementById("origin-badge");
-        b.textContent = origin; b.className = "badge" + (origin==="SIMULADO"?" warn":"");
-        if (origin === "DATO REAL") { document.getElementById("analysis").textContent = "Sin API configurada: no se inventan precios."; return; }
-        const last = candles[candles.length-1], first = candles[0];
+        b.textContent = origin; b.className = "badge" + (origin === "SIMULADO" ? " warn" : "");
+        if (origin === "DATO REAL") {
+          document.getElementById("analysis").textContent = "Sin API configurada: no se inventan precios.";
+          return;
+        }
+        const last = candles[candles.length - 1], first = candles[0];
         const trend = last.c > first.o ? "Escenario alcista" : last.c < first.o ? "Escenario bajista" : "Sin dirección clara";
         document.getElementById("analysis").textContent = `[${origin}] ${assetSel.value} · ${tfSel.value} (${document.getElementById("platform").value} / ${document.getElementById("mode").value}) — ${trend}. Lectura educativa, no es orden de entrada.`;
       };
       document.getElementById("btn-analyze").onclick = analyze;
       document.getElementById("origin").onchange = analyze;
-      document.getElementById("btn-pause").onclick = e => { running=!running; e.target.textContent=running?"Pausar":"Reanudar"; };
-      const tickClock = () => {
-        document.getElementById("clock").textContent = new Intl.DateTimeFormat("es-EC",{timeZone:"America/Guayaquil",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
-      };
-      seed(); draw(); analyze(); tickClock();
-      setInterval(tickClock, 1000);
+      document.getElementById("btn-pause").onclick = e => { running = !running; e.target.textContent = running ? "Pausar" : "Reanudar"; };
+      seed(); draw(); analyze();
+
       setInterval(() => {
-        if (!running || document.getElementById("origin").value==="DATO REAL") return;
-        const last = candles[candles.length-1], o = last.c, c = +(o+(Math.random()-.495)*.0015).toFixed(5);
-        candles.push({o,c,h:Math.max(o,c)+.0007,l:Math.min(o,c)-.0007}); candles.shift(); draw();
+        if (!running || document.getElementById("origin").value === "DATO REAL") return;
+        const last = candles[candles.length - 1], o = last.c, c = +(o + (Math.random() - 0.495) * 0.0015).toFixed(5);
+        candles.push({ o, c, h: Math.max(o, c) + 0.0007, l: Math.min(o, c) - 0.0007 });
+        candles.shift(); draw();
       }, 2000);
 
-      // --- Cerebro Permanente ---
-      const renderBrain = () => { document.getElementById("brain").innerHTML = brain.slice().reverse().map(x=>`<div class="item">${x.text}</div>`).join(""); };
+      const renderBrain = () => {
+        document.getElementById("brain").innerHTML = brain.slice().reverse().map(x => `<div class="item">${x.text}</div>`).join("");
+      };
       document.getElementById("btn-save").onclick = () => {
         const inp = document.getElementById("note"); if (!inp.value.trim()) return;
         brain.push({ text: inp.value.trim(), ts: Date.now() });
-        localStorage.setItem(KEY, JSON.stringify(brain)); inp.value=""; renderBrain();
+        safeSave(KEY, brain); inp.value = ""; renderBrain();
       };
       renderBrain();
 
-      // --- Contador persistente ---
       const STATS_KEY = "MAVA_GH_STATS_V1";
-      let stats = JSON.parse(localStorage.getItem(STATS_KEY) || '{"w":0,"l":0}');
+      let stats = safeLoad(STATS_KEY, { w: 0, l: 0 });
       const renderStats = () => {
-        const total = stats.w + stats.l, rate = total ? Math.round((stats.w/total)*100) : 0;
-        document.getElementById("stat-wins").textContent = `Aciertos: ${stats.w}`;
-        document.getElementById("stat-losses").textContent = `Fallos: ${stats.l}`;
+        const total = (stats.w || 0) + (stats.l || 0), rate = total ? Math.round((stats.w / total) * 100) : 0;
+        document.getElementById("stat-wins").textContent = `Aciertos: ${stats.w || 0}`;
+        document.getElementById("stat-losses").textContent = `Fallos: ${stats.l || 0}`;
         document.getElementById("stat-rate").textContent = `Efectividad: ${rate}%`;
       };
-      const bumpStat = f => { stats[f]+=1; localStorage.setItem(STATS_KEY, JSON.stringify(stats)); renderStats(); };
+      const bumpStat = f => { stats[f] = (stats[f] || 0) + 1; safeSave(STATS_KEY, stats); renderStats(); };
       document.getElementById("btn-win").onclick = () => bumpStat("w");
-      document.
+      document.getElementById("btn-loss").onclick = () => bumpStat("l");
+      renderStats();
+
+      let stream = null, track = null, loadedImg = null;
+      const camWrap = document.getElementById("cam-wrap"), video = document.getElementById("cam-video");
+      const camCtrl = document.getElementById("cam-controls"), btnClose = document.getElementById("btn-cam-close");
+      const vCv = document.getElementById("vision-cv"), vOut = document.getElementById("vision-out"), vAct = document.getElementById("vision-actions");
+      const stopCam = () => {
+        if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; track = null; }
+        camWrap.style.display = "none"; camCtrl.style.display = "none"; btnClose.style.display = "none";
+      };
+      window.addEventListener("pagehide", stopCam);
+      document.getElementById("btn-cam-open").onclick = async () => {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+          video.srcObject = stream; track = stream.getVideoTracks()[0];
+          camWrap.style.display = "block"; camCtrl.style.display = "flex"; btnClose.style.display = "inline-block";
+          const caps = track.getCapabilities ? track.getCapabilities() : {};
+          const z = document.getElementById("cam-zoom");
+          if (caps.zoom) { z.min = caps.zoom.min || 1; z.max = caps.zoom.max || 3; z.disabled = false; } else { z.disabled = true; }
+        } catch (err) {
+          vOut.style.display = "block"; vOut.textContent = "No se pudo abrir la cámara en vivo (" + err.message + "). Usa 'Subir captura'.";
+        }
+      };
+      document.getElementById("cam-zoom").oninput = e => {
+        if (track && track.applyConstraints) track.applyConstraints({ advanced: [{ zoom: Number(e.target.value) }] }).catch(() => {});
+      };
+      btnClose.onclick = stopCam;
+      document.getElementById("btn-capture").onclick = () => {
+        if (!video.videoWidth) return;
+        vCv.width = video.videoWidth; vCv.height = video.videoHeight;
+        vCv.getContext("2d").drawImage(video, 0, 0);
+        loadedImg = { width: video.videoWidth, height: video.videoHeight };
+        vCv.style.display = "block"; vAct.style.display = "flex";
+        vOut.style.display = "block"; vOut.textContent = `Foto capturada (${loadedImg.width}x${loadedImg.height}px).`;
+        stopCam();
+      };
+      document.getElementById("img-input").onchange = e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            loadedImg = img; vCv.width = 600; vCv.height = 240;
+            const ctx = vCv.getContext("2d"); ctx.clearRect(0, 0, vCv.width, vCv.height);
+            const s = Math.min(vCv.width / img.width, vCv.height / img.height);
+            ctx.drawImage(img, (vCv.width - img.width * s) / 2, (vCv.height - img.height * s) / 2, img.width * s, img.height * s);
+            vCv.style.display = "block"; vAct.style.display = "flex";
+            vOut.style.display = "block"; vOut.textContent = `Captura cargada (${img.width}x${img.height}px).`;
+          };
+          img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+      };
+      document.getElementById("btn-retake").onclick = () => { loadedImg = null; vCv.style.display = "none"; vAct.style.display = "none"; vOut.style.display = "none"; };
+
+      const K_KEY = "MAVA_GH_KNOWLEDGE_V1", V_KEY = "MAVA_GH_VALIDATION_V1";
+      let knowledge = safeLoad(K_KEY, [{
+        name: "Martillo", ctx: "Tras caída previa", chars: "Cuerpo pequeño, mecha inferior larga, superior corta",
+        ok: "Rechazo en zona de soporte", fail: "En tendencia bajista fuerte sin confirmación", lim: "Requiere verificar temporalidad y vela siguiente", img: ""
+      }]);
+      let validations = safeLoad(V_KEY, []);
+      const renderKnowledge = () => {
+        document.getElementById("knowledge-list").innerHTML = knowledge.slice().reverse().map(p =>
+          `<div class="item"><strong>${p.name}</strong> · <span class="muted">${p.ctx}</span><br>Características: ${p.chars}<br>Funcionó: ${p.ok} | Falló: ${p.fail}<br>Limitación: ${p.lim}${p.img ? `<br><img src="${p.img}" style="max-height:70px;margin-top:4px;border-radius:6px;"/>` : ""}</div>`
+        ).join("");
+      };
+      const renderVal = () => {
+        const el = document.getElementById("validation-list");
+        if (!validations.length) { el.innerHTML = `<div class="muted">Sin lecturas validadas aún.</div>`; return; }
+        el.innerHTML = validations.slice().reverse().map((v, idx) => {
+          const realIdx = validations.length - 1 - idx;
+          return `<div class="item"><strong>${v.asset} (${v.tf}) — ${v.estado}</strong><br>${v.resumen}<br><span class="muted">Resultado: ${v.outcome}</span> ` +
+            (v.outcome === "Pendiente" ? `<button class="ok" data-v="${realIdx}" data-o="Correcta" style="padding:3px 7px;font-size:11px;">Correcta</button> <button class="err" data-v="${realIdx}" data-o="Incorrecta" style="padding:3px 7px;font-size:11px;">Incorrecta</button>` : "") +
+            `</div>`;
+        }).join("");
+        el.querySelectorAll("button[data-v]").forEach(btn => {
+          btn.onclick = () => {
+            validations[Number(btn.dataset.v)].outcome = btn.dataset.o;
+            safeSave(V_KEY, validations); renderVal();
+          };
+        });
+      };
+      renderKnowledge(); renderVal();
+
+      let pendingPImg = 
